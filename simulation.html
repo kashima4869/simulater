@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>料金シミュレーター | 2026年度 最終版</title>
+    <style>
+        :root { --primary: #005bac; --bg: #f4f7f9; --dark: #1b263b; --accent: #ffca28; --danger: #e63946; }
+        body { font-family: "Helvetica Neue", Arial, sans-serif; background: var(--bg); color: #333; padding: 20px; line-height: 1.6; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 35px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        h1 { color: var(--primary); text-align: center; border-bottom: 4px solid var(--primary); padding-bottom: 10px; font-size: 20px; }
+        .section-title { font-weight: bold; color: var(--primary); margin: 20px 0 10px; display: flex; align-items: center; font-size: 15px; }
+        .section-title::before { content: ""; width: 6px; height: 16px; background: var(--primary); margin-right: 8px; border-radius: 3px; }
+        .radio-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        .radio-label { flex: 1; border: 2px solid #e0e0e0; padding: 15px; text-align: center; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        input[type="radio"]:checked + .radio-label { background: var(--primary); color: white; border-color: var(--primary); }
+        input[type="radio"] { display: none; }
+        .options-area { background: #f8f9fa; border: 1px solid #dee2e6; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        .checkbox-item { display: none; align-items: center; margin-bottom: 8px; padding: 12px; background: white; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; cursor: pointer; }
+        .checkbox-item input { margin-right: 12px; transform: scale(1.3); cursor: pointer; }
+        .checkbox-item label { cursor: pointer; flex: 1; }
+        .result-panel { background: var(--dark); color: white; padding: 30px; border-radius: 15px; margin-top: 20px; }
+        .initial-fee-msg { background: #fff; color: var(--danger); padding: 10px; border-radius: 8px; text-align: center; font-weight: bold; margin-bottom: 15px; border: 2px solid var(--danger); }
+        .price-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 15px; align-items: flex-end; }
+        .price-display { text-align: center; flex: 1; min-width: 140px; }
+        .price-value { font-size: 28px; font-weight: bold; }
+        .highlight-box { color: var(--accent); border-right: 1px solid rgba(255,255,255,0.2); }
+        select, input[type="number"] { width:100%; padding:12px; border:2px solid #e0e0e0; border-radius:6px; font-size: 14px; box-sizing: border-box; }
+        .special-msg { font-size: 13px; color: var(--danger); margin-top: 10px; min-height: 1.5em; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>サービス導入 料金シミュレーター</h1>
+
+    <div class="radio-group">
+        <input type="radio" name="userType" id="typeNew" value="new" checked onclick="toggleUserType()">
+        <label for="typeNew" class="radio-label">新規ご検討・お乗り換え</label>
+        <input type="radio" name="userType" id="typeExist" value="existing" onclick="toggleUserType()">
+        <label for="typeExist" class="radio-label">既に当社サービスをご利用中</label>
+    </div>
+
+    <div class="form-group">
+        <label class="section-title">アカウント数 (最小50AC)</label>
+        <input type="number" id="accounts" value="50" min="50" oninput="calculate()">
+    </div>
+
+    <div class="form-group">
+        <label id="mainServiceLabel" class="section-title">検討中のサービスを選択してください</label>
+        <select id="mainService" onchange="updateOptions()">
+            </select>
+    </div>
+
+    <div id="existingContractArea" class="options-area" style="display:none; background: #eef2f7;">
+        <label class="section-title">既にご契約済みの機能を選択してください</label>
+        <div id="existingList"></div>
+    </div>
+
+    <div class="options-area" id="optionsSection">
+        <label class="section-title">追加したい機能（解決したいお悩み）</label>
+        <div id="optionList">
+            <div class="checkbox-item" data-for="cybermail mailgates" id="item_opt_miss12">
+                <input type="checkbox" class="opt" value="200" id="opt_miss12" onchange="handleConflict('miss')">
+                <label for="opt_miss12">送信時のミスをなくしたい (+200円)</label>
+            </div>
+            <div class="checkbox-item" data-for="suite" id="item_opt_miss3">
+                <input type="checkbox" class="opt" value="300" id="opt_miss3" onchange="handleConflict('miss')">
+                <label for="opt_miss3">誤送信対策を行いたい (+300円)</label>
+            </div>
+            <div class="checkbox-item" data-for="cybermail mailgates" id="item_opt_ppap">
+                <input type="checkbox" class="opt" value="100" id="opt_ppap" onchange="handleConflict('ppap')">
+                <label for="opt_ppap">脱PPAPでファイル送信をしたい (+100円)</label>
+            </div>
+            <div class="checkbox-item" data-for="mailgates" id="item_opt_spam2">
+                <input type="checkbox" class="opt" value="100" id="opt_spam2" onchange="calculate()">
+                <label for="opt_spam2">ビジネスメール詐欺やスパムを止めたい (+100円)</label>
+            </div>
+            <div class="checkbox-item" data-for="suite" id="item_opt_spam3">
+                <input type="checkbox" class="opt" value="200" id="opt_spam3" onchange="calculate()">
+                <label for="opt_spam3">ビジネスメール詐欺やスパムを止めたい/サンドボックスを導入したい (+200円)</label>
+            </div>
+            <div class="checkbox-item" data-for="cybermail" id="item_opt_sand">
+                <input type="checkbox" class="opt" value="200" id="opt_sand" onchange="calculate()">
+                <label for="opt_sand">サンドボックスを導入したい (+200円)</label>
+            </div>
+            <div class="checkbox-item" data-for="suite" id="item_opt_arc_suite10">
+                <input type="checkbox" class="opt" value="250" id="opt_arc_suite10" onchange="calculate()">
+                <label for="opt_arc_suite10">メールアーカイブを行いたい(10年) (+250円)</label>
+            </div>
+            <div class="checkbox-item" data-for="cybermail audit" id="item_opt_arc5">
+                <input type="checkbox" class="opt" value="300" id="opt_arc5" onchange="handleConflict('arc')">
+                <label for="opt_arc5">メールアーカイブを行いたい(5年) (+300円)</label>
+            </div>
+            <div class="checkbox-item" data-for="cybermail audit" id="item_opt_arc7">
+                <input type="checkbox" class="opt" value="400" id="opt_arc7" onchange="handleConflict('arc')">
+                <label for="opt_arc7">メールアーカイブを行いたい(7年) (+400円)</label>
+            </div>
+            <div class="checkbox-item" data-for="suite" id="item_opt_teams_suite10">
+                <input type="checkbox" class="opt" value="100" id="opt_teams_suite10" onchange="calculate()">
+                <label for="opt_teams_suite10">Teamsアーカイブを行いたい(10年) (+100円)</label>
+            </div>
+            <div class="checkbox-item" data-for="audit" id="item_opt_teams_audit5">
+                <input type="checkbox" class="opt" value="200" id="opt_teams_audit5" onchange="handleConflict('teams')">
+                <label for="opt_teams_audit5">Teamsアーカイブを行いたい(5年) (+200円)</label>
+            </div>
+            <div class="checkbox-item" data-for="audit" id="item_opt_teams_audit7">
+                <input type="checkbox" class="opt" value="300" id="opt_teams_audit7" onchange="handleConflict('teams')">
+                <label for="opt_teams_audit7">Teamsアーカイブを行いたい(7年) (+300円)</label>
+            </div>
+            <div class="checkbox-item" data-for="suite" id="item_opt_sso">
+                <input type="checkbox" class="opt" value="250" id="opt_sso" onchange="calculate()">
+                <label for="opt_sso">シングルサインオンオプション (+250円)</label>
+            </div>
+            <div class="checkbox-item" data-for="securedrive" id="item_sd_3gb">
+                <input type="checkbox" class="opt" value="100" id="sd_3gb" onchange="handleConflict('sd')">
+                <label for="sd_3gb">ファイルサイズ上限3GB (+100円)</label>
+            </div>
+            <div class="checkbox-item" data-for="securedrive" id="item_sd_5gb">
+                <input type="checkbox" class="opt" value="250" id="sd_5gb" onchange="handleConflict('sd')">
+                <label for="sd_5gb">ファイルサイズ上限5GB (+250円)</label>
+            </div>
+        </div>
+        <div id="specialMsg" class="special-msg"></div>
+    </div>
+
+    <div class="result-panel">
+        <div id="initialFeeNote" class="initial-fee-msg">新規サービス導入費用として1ドメインごとに50,000円を頂戴します</div>
+        <div class="price-row">
+            <div class="price-display highlight-box">
+                <div style="font-size:12px; opacity:0.9;" id="infoLabel">① 1アカウントあたりの月額費用</div>
+                <div class="price-value">¥<span id="infoValueDisplay">0</span></div>
+            </div>
+            <div class="price-display">
+                <div style="font-size:12px; opacity:0.9;" id="monthlyLabel">② 月額合計費用</div>
+                <div class="price-value">¥<span id="monthlyPrice">0</span></div>
+            </div>
+            <div class="price-display">
+                <div style="font-size:12px; opacity:0.9;">③ 合計の年間費用</div>
+                <div class="price-value">¥<span id="yearlyPrice">0</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const basePrices = { 'none': 0, 'cybermail': 250, 'mailgates': 0, 'suite': 0, 'audit': 0, 'securedrive': 0 };
+    const termMap = {
+        'opt_miss12': '誤送信対策済み', 'opt_miss3': '誤送信対策済み', 'opt_ppap': 'PPAP対策済み',
+        'opt_spam2': '受信対策済み', 'opt_spam3': '受信対策済み', 'opt_sand': 'サンドボックス導入済み',
+        'opt_arc5': 'メールアーカイブ(5年)対策済み', 'opt_arc7': 'メールアーカイブ(7年)対策済み', 'opt_arc_suite10': 'メールアーカイブ(10年)対策済み',
+        'opt_teams_audit5': 'Teamsアーカイブ(5年)対策済み', 'opt_teams_audit7': 'Teamsアーカイブ(7年)対策済み', 'opt_teams_suite10': 'Teamsアーカイブ(10年)対策済み',
+        'opt_sso': 'SSOオプション済み'
+    };
+
+    const serviceOptions = {
+        new: [
+            {v:'none', t:'--- 選択してください ---'},
+            {v:'cybermail', t:'・セキュリティ対策万全のメールサービス(CYBERMAILΣ)'},
+            {v:'mailgates', t:'・Microsoft365やGWSに連携可能なメールセキュリティ(MAILGATESΣ)'},
+            {v:'suite', t:'・Microsoft365やGWSに連携可能なメールセキュリティ(Cloud Mail SECURITYSUITE)'},
+            {v:'audit', t:'・監査対応可能なメールアーカイブ(ENTERPRISEAUDITΣ)'},
+            {v:'securedrive', t:'・大容量メール転送サービス(SecureDrive)'}
+        ],
+        existing: [
+            {v:'none', t:'--- 選択してください ---'},
+            {v:'cybermail', t:'CYBERMAIL Σ'},
+            {v:'mailgates', t:'MAILGATES Σ'},
+            {v:'suite', t:'Cloud Mail SECURITYSUITE'},
+            {v:'audit', t:'ENTERPRISEAUDIT Σ'}
+        ]
+    };
+
+    function toggleUserType() {
+        const type = document.querySelector('input[name="userType"]:checked').value;
+        const select = document.getElementById('mainService');
+        const initialNote = document.getElementById('initialFeeNote');
+        
+        select.innerHTML = serviceOptions[type].map(o => `<option value="${o.v}">${o.t}</option>`).join('');
+        document.getElementById('existingContractArea').style.display = (type === 'existing') ? 'block' : 'none';
+        
+        // 初期費用メッセージの切り替え
+        if (type === 'new') {
+            initialNote.innerText = "新規サービス導入費用として1ドメインごとに50,000円を頂戴します";
+            document.getElementById('infoLabel').innerText = "① 1アカウントあたりの月額費用";
+        } else {
+            initialNote.innerText = "プラン変更の場合は1ドメインごと30,000円を頂戴します";
+            document.getElementById('infoLabel').innerText = "① 以下の金額で機能追加できます(月額の追加費用)";
+        }
+        
+        updateOptions();
+    }
+
+    function updateOptions() {
+        const service = document.getElementById('mainService').value;
+        const type = document.querySelector('input[name="userType"]:checked').value;
+        const existArea = document.getElementById('existingList');
+        const items = document.querySelectorAll('.checkbox-item');
+
+        items.forEach(item => {
+            item.style.display = 'none';
+            item.querySelector('input').checked = false;
+        });
+
+        existArea.innerHTML = "";
+        if (service === 'none') { calculate(); return; }
+
+        items.forEach(item => {
+            if (item.getAttribute('data-for').includes(service)) {
+                item.style.display = 'flex';
+            }
+        });
+
+        if (type === 'existing') {
+            const seen = new Set();
+            items.forEach(item => {
+                if (item.style.display === 'flex') {
+                    const tid = item.querySelector('input').id;
+                    const text = termMap[tid];
+                    if (service === 'suite' && text?.includes('PPAP')) return;
+                    if (text && !seen.has(text)) {
+                        const div = document.createElement('div');
+                        div.style.padding = "4px 0";
+                        div.innerHTML = `<input type="checkbox" class="exist-opt" id="ex_${tid}" onchange="handleExistExclusive('${tid}'); syncOptions();"> <label for="ex_${tid}">${text}</label>`;
+                        existArea.appendChild(div);
+                        seen.add(text);
+                    }
+                }
+            });
+        }
+        syncOptions();
+    }
+
+    function handleExistExclusive(clickedId) {
+        const exMap = {
+            'opt_arc5': 'ex_opt_arc7', 'opt_arc7': 'ex_opt_arc5',
+            'opt_teams_audit5': 'ex_opt_teams_audit7', 'opt_teams_audit7': 'ex_opt_teams_audit5',
+            'opt_miss12': 'ex_opt_ppap', 'opt_ppap': 'ex_opt_miss12',
+            'opt_miss3': 'ex_opt_ppap'
+        };
+        const target = exMap[clickedId];
+        if (target && document.getElementById('ex_' + clickedId).checked) {
+            const other = document.getElementById(target);
+            if (other) other.checked = false;
+        }
+    }
+
+    function syncOptions() {
+        const exMiss = document.querySelector('[id^="ex_opt_miss"]');
+        const checkedTerms = Array.from(document.querySelectorAll('.exist-opt:checked')).map(el => termMap[el.id.replace('ex_','')]);
+        const service = document.getElementById('mainService').value;
+
+        document.querySelectorAll('.checkbox-item').forEach(item => {
+            const input = item.querySelector('input');
+            let shouldShow = item.getAttribute('data-for').includes(service) && !checkedTerms.includes(termMap[input.id]);
+            if (exMiss?.checked && input.id === 'opt_ppap') shouldShow = false;
+            item.style.display = shouldShow ? 'flex' : 'none';
+        });
+        calculate();
+    }
+
+    function handleConflict(target) {
+        const miss = document.getElementById('opt_miss12') || document.getElementById('opt_miss3');
+        const ppap = document.getElementById('opt_ppap');
+        const arc5 = document.getElementById('opt_arc5');
+        const arc7 = document.getElementById('opt_arc7');
+        const tms5 = document.getElementById('opt_teams_audit5');
+        const tms7 = document.getElementById('opt_teams_audit7');
+
+        if (target === 'miss' && miss.checked && ppap) ppap.checked = false;
+        if (target === 'ppap' && ppap?.checked && miss) miss.checked = false;
+        if (target === 'arc') { if(arc5.checked) arc7.checked = false; if(arc7.checked) arc5.checked = false; }
+        if (target === 'teams') { if(tms5.checked) tms7.checked = false; if(tms7.checked) tms5.checked = false; }
+        if (target === 'sd') { 
+            if(document.getElementById('sd_3gb').checked) document.getElementById('sd_5gb').checked = false; 
+            if(document.getElementById('sd_5gb').checked) document.getElementById('sd_3gb').checked = false; 
+        }
+        calculate();
+    }
+
+    function calculate() {
+        const service = document.getElementById('mainService').value;
+        const type = document.querySelector('input[name="userType"]:checked').value;
+        const ac = Math.max(50, document.getElementById('accounts').value || 0);
+        const specialMsg = document.getElementById('specialMsg');
+        let msg = "";
+
+        const hasMiss = document.getElementById('opt_miss3').checked || document.getElementById('ex_opt_miss3')?.checked;
+        const hasSpam = document.getElementById('opt_spam3').checked || document.getElementById('ex_opt_spam3')?.checked;
+        const hasArc = document.getElementById('opt_arc_suite10').checked || document.getElementById('ex_opt_arc_suite10')?.checked;
+
+        let baseUnit = basePrices[service];
+        let addSum = 0;
+        let existVal = 0;
+
+        if (service === 'suite' && document.getElementById('opt_miss3').checked) {
+            msg = "<span style='color:red;'>※誤送信対策プランには脱PPAP機能が含まれています。</span><br>";
+        }
+
+        if (type === 'existing') {
+            if (document.getElementById('ex_opt_miss3')?.checked) existVal += 300;
+            if (document.getElementById('ex_opt_spam3')?.checked) existVal += 200;
+            if (document.getElementById('ex_opt_arc_suite10')?.checked) existVal += 250;
+            if (document.getElementById('ex_opt_miss12')?.checked) existVal += 200;
+            if (document.getElementById('ex_opt_ppap')?.checked) existVal += 100;
+            if (document.getElementById('ex_opt_spam2')?.checked) existVal += 100;
+            if (document.getElementById('ex_opt_arc5')?.checked) existVal += 300;
+            if (document.getElementById('ex_opt_arc7')?.checked) existVal += 400;
+            if (document.getElementById('ex_opt_teams_audit5')?.checked) existVal += 200;
+            if (document.getElementById('ex_opt_teams_audit7')?.checked) existVal += 300;
+            if (document.getElementById('ex_opt_sso')?.checked) existVal += 250;
+        }
+
+        document.querySelectorAll('.opt:checked').forEach(cb => {
+            if (cb.closest('.checkbox-item').style.display !== 'none') addSum += parseInt(cb.value);
+        });
+
+        if (service === 'suite') {
+            let setPrice = 0;
+            let extras = (document.getElementById('opt_teams_suite10').checked ? 100 : 0) + (document.getElementById('opt_sso').checked ? 250 : 0);
+            if (hasMiss && hasSpam && hasArc) {
+                setPrice = 550; msg += "※「誤送信対策＋受信対策＋アーカイブ」の3点セット割引適用(550円/AC)";
+            } else if (hasMiss && hasArc) {
+                setPrice = 350; msg += "※「誤送信対策＋アーカイブ」のセット割引適用(350円/AC)";
+            } else if (hasMiss && hasSpam) {
+                setPrice = 400; msg += "※「誤送信対策＋受信対策」のセット割引適用(400円/AC)";
+            }
+            if (setPrice > 0) {
+                addSum = (type === 'new') ? (setPrice + extras) : (Math.max(0, setPrice - existVal) + extras);
+            }
+        }
+
+        specialMsg.innerHTML = msg;
+        const displayUnit = (type === 'existing') ? (addSum * ac) : (baseUnit + addSum);
+        document.getElementById('infoValueDisplay').innerText = displayUnit.toLocaleString();
+        const totalMonthly = (baseUnit + (type === 'existing' ? existVal : 0) + addSum) * ac;
+        document.getElementById('monthlyPrice').innerText = totalMonthly.toLocaleString();
+        document.getElementById('yearlyPrice').innerText = (totalMonthly * 12).toLocaleString();
+    }
+
+    toggleUserType();
+</script>
+</body>
+</html>
